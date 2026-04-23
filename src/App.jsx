@@ -158,14 +158,13 @@ function LoadingScreen({ progress }) {
 // Editor Component
 function Editor({ originalImage, processedImageUrl, onReset }) {
   const [bgColor, setBgColor] = useState('transparent');
-  const [viewMode, setViewMode] = useState('result'); // 'result' or 'original'
+  const [viewMode, setViewMode] = useState('result'); 
   
-  const [brushMode, setBrushMode] = useState('none'); // 'none', 'erase', 'restore'
+  const [brushMode, setBrushMode] = useState('none'); 
   const [brushSize, setBrushSize] = useState(40);
   const [edgeThreshold, setEdgeThreshold] = useState(0); 
   const [isDrawing, setIsDrawing] = useState(false);
-  const [mousePos, setMousePos] = useState(null); // Visual cursor indicator
-
+  
   // Shadow State
   const [shadowEnabled, setShadowEnabled] = useState(false);
   const [shadowColor, setShadowColor] = useState('#000000');
@@ -175,6 +174,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   const [shadowOffsetY, setShadowOffsetY] = useState(15);
   
   const canvasRef = useRef(null);
+  const cursorRef = useRef(null);
   const originalImgRef = useRef(null);
   const processedImgRef = useRef(null);
   const lastPosRef = useRef(null);
@@ -291,18 +291,25 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  const handleMouseEnter = (e) => {
+  const updateCursorVisual = (e) => {
     if (brushMode === 'none' || viewMode === 'original') return;
     const canvas = canvasRef.current;
-    if (canvas) {
+    const cursor = cursorRef.current;
+    if (canvas && cursor) {
       const rect = canvas.getBoundingClientRect();
       const scaleX = canvas.width / rect.width;
-      setMousePos({
-        x: e.clientX,
-        y: e.clientY,
-        displaySize: brushSize / scaleX
-      });
+      const displaySize = brushSize / scaleX;
+      
+      cursor.style.display = 'block';
+      cursor.style.width = `${displaySize}px`;
+      cursor.style.height = `${displaySize}px`;
+      // Use translate3d for GPU acceleration and smooth 60fps tracking
+      cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
     }
+  };
+
+  const handleMouseEnter = (e) => {
+    updateCursorVisual(e);
   };
 
   const handleMouseDown = (e) => {
@@ -316,19 +323,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   };
 
   const handleMouseMove = (e) => {
-    // Update visual cursor position
-    if (brushMode !== 'none' && viewMode !== 'original') {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        setMousePos({
-          x: e.clientX,
-          y: e.clientY,
-          displaySize: brushSize / scaleX
-        });
-      }
-    }
+    updateCursorVisual(e);
 
     if (!isDrawing || brushMode === 'none' || viewMode === 'original') return;
     const currentPos = getCoordinates(e);
@@ -339,7 +334,9 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   };
 
   const handleMouseLeave = () => {
-    setMousePos(null);
+    if (cursorRef.current) {
+      cursorRef.current.style.display = 'none';
+    }
     setIsDrawing(false);
     lastPosRef.current = null;
   };
@@ -380,25 +377,23 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
 
   return (
     <div className="glass-panel editor-container">
-      {/* Floating Brush Cursor */}
-      {brushMode !== 'none' && viewMode === 'result' && mousePos && (
-        <div 
-          style={{
-            position: 'fixed',
-            top: mousePos.y,
-            left: mousePos.x,
-            width: mousePos.displaySize,
-            height: mousePos.displaySize,
-            borderRadius: '50%',
-            border: '1.5px solid white',
-            boxShadow: '0 0 0 1px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(0,0,0,0.6)',
-            transform: 'translate(-50%, -50%)',
-            pointerEvents: 'none',
-            zIndex: 9999,
-            mixBlendMode: 'difference'
-          }}
-        />
-      )}
+      {/* High-Performance Floating Brush Cursor */}
+      <div 
+        ref={cursorRef}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          borderRadius: '50%',
+          border: '1.5px solid white',
+          boxShadow: '0 0 0 1px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(0,0,0,0.6)',
+          pointerEvents: 'none',
+          zIndex: 9999,
+          mixBlendMode: 'difference',
+          display: 'none',
+          willChange: 'transform'
+        }}
+      />
 
       {/* Preview Section */}
       <div 
@@ -463,7 +458,10 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
             <div className="view-toggle" style={{ marginBottom: '12px' }}>
               <button 
                 className={`toggle-btn ${brushMode === 'none' ? 'active' : ''}`}
-                onClick={() => setBrushMode('none')}
+                onClick={() => {
+                  setBrushMode('none');
+                  if (cursorRef.current) cursorRef.current.style.display = 'none';
+                }}
               >
                 Kapalı
               </button>
