@@ -9,10 +9,10 @@ function App() {
   const [processedImageBlob, setProcessedImageBlob] = useState(null); // Blob
   const [processedImageUrl, setProcessedImageUrl] = useState(null); // URL
   const [loadingProgress, setLoadingProgress] = useState(0);
-  
+
   const handleUpload = (file) => {
     if (!file || !file.type.startsWith('image/')) return;
-    
+
     const imageUrl = URL.createObjectURL(file);
     setOriginalImage(imageUrl);
     setAppState('loading');
@@ -22,11 +22,11 @@ function App() {
   const processImage = async (file) => {
     try {
       const config = {
-        model: 'isnet', 
+        model: 'isnet',
         progress: (key, current, total) => {
           if (key !== 'compute:inference') {
-             const percentage = Math.round((current / total) * 100);
-             if (percentage > 0) setLoadingProgress(percentage);
+            const percentage = Math.round((current / total) * 100);
+            if (percentage > 0) setLoadingProgress(percentage);
           }
         }
       };
@@ -61,10 +61,10 @@ function App() {
         {appState === 'upload' && <Uploader onUpload={handleUpload} />}
         {appState === 'loading' && <LoadingScreen progress={loadingProgress} />}
         {appState === 'editor' && (
-          <Editor 
-            originalImage={originalImage} 
-            processedImageUrl={processedImageUrl} 
-            onReset={resetApp} 
+          <Editor
+            originalImage={originalImage}
+            processedImageUrl={processedImageUrl}
+            onReset={resetApp}
           />
         )}
       </main>
@@ -91,7 +91,7 @@ function Uploader({ onUpload }) {
     e.preventDefault();
     e.stopPropagation();
     setIsDragActive(false);
-    
+
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       onUpload(e.dataTransfer.files[0]);
     }
@@ -105,7 +105,7 @@ function Uploader({ onUpload }) {
   };
 
   return (
-    <div 
+    <div
       className={`uploader-container ${isDragActive ? 'drag-active' : ''}`}
       onDragEnter={handleDrag}
       onDragLeave={handleDrag}
@@ -113,20 +113,20 @@ function Uploader({ onUpload }) {
       onDrop={handleDrop}
       onClick={() => fileInputRef.current.click()}
     >
-      <input 
+      <input
         ref={fileInputRef}
-        type="file" 
-        className="file-input" 
-        accept="image/*" 
-        onChange={handleChange} 
+        type="file"
+        className="file-input"
+        accept="image/*"
+        onChange={handleChange}
       />
-      
+
       <div className="upload-icon-wrapper">
         <Upload size={40} />
       </div>
       <h3 className="upload-text">Görseli Sürükleyin veya Seçin</h3>
       <p className="upload-subtext">Yüksek çözünürlüklü JPG veya PNG dosyaları desteklenir</p>
-      
+
       <button className="btn-primary" style={{ marginTop: '2rem' }}>
         <ImageIcon size={20} />
         Dosya Seç
@@ -142,7 +142,7 @@ function LoadingScreen({ progress }) {
       <div className="spinner"></div>
       <h3 className="loading-text">Yapay Zeka Çalışıyor</h3>
       <p className="loading-subtext">Arka plan sihirli bir şekilde kaldırılıyor...</p>
-      
+
       {progress > 0 && progress < 100 && (
         <div className="progress-bar-container">
           <div className="progress-bar" style={{ width: `${progress}%` }}></div>
@@ -158,13 +158,13 @@ function LoadingScreen({ progress }) {
 // Editor Component
 function Editor({ originalImage, processedImageUrl, onReset }) {
   const [bgColor, setBgColor] = useState('transparent');
-  const [viewMode, setViewMode] = useState('result'); 
-  
-  const [brushMode, setBrushMode] = useState('none'); 
+  const [viewMode, setViewMode] = useState('result'); // 'result' or 'original'
+
+  const [brushMode, setBrushMode] = useState('none'); // 'none', 'erase', 'restore'
   const [brushSize, setBrushSize] = useState(40);
-  const [edgeThreshold, setEdgeThreshold] = useState(0); 
+  const [edgeThreshold, setEdgeThreshold] = useState(0);
   const [isDrawing, setIsDrawing] = useState(false);
-  
+
   // Shadow State
   const [shadowEnabled, setShadowEnabled] = useState(false);
   const [shadowColor, setShadowColor] = useState('#000000');
@@ -172,9 +172,8 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   const [shadowBlur, setShadowBlur] = useState(20);
   const [shadowOffsetX, setShadowOffsetX] = useState(0);
   const [shadowOffsetY, setShadowOffsetY] = useState(15);
-  
+
   const canvasRef = useRef(null);
-  const cursorRef = useRef(null);
   const originalImgRef = useRef(null);
   const processedImgRef = useRef(null);
   const lastPosRef = useRef(null);
@@ -226,7 +225,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     origImg.src = originalImage;
     origImg.onload = () => {
       originalImgRef.current = origImg;
-      
+
       const procImg = new Image();
       procImg.crossOrigin = "Anonymous";
       procImg.src = processedImageUrl;
@@ -244,22 +243,21 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   const getCoordinates = (e) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
-    
-    // Use offsetWidth instead of getBoundingClientRect() because CSS drop-shadow 
-    // expands the bounding rect, causing massive coordinate offsets.
-    const scaleX = canvas.width / canvas.offsetWidth;
-    const scaleY = canvas.height / canvas.offsetHeight;
-    
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+
     return {
-      x: e.nativeEvent.offsetX * scaleX,
-      y: e.nativeEvent.offsetY * scaleY
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY
     };
   };
 
   const drawBrushStroke = (startX, startY, endX, endY) => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    
+
     if (brushMode === 'erase') {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.lineWidth = brushSize;
@@ -273,12 +271,12 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
       ctx.globalCompositeOperation = 'source-over';
       const dist = Math.hypot(endX - startX, endY - startY);
       const steps = Math.max(1, Math.ceil(dist / (brushSize / 4)));
-      
+
       for (let i = 0; i <= steps; i++) {
         const t = steps === 0 ? 0 : i / steps;
         const cx = startX + (endX - startX) * t;
         const cy = startY + (endY - startY) * t;
-        
+
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, brushSize / 2, 0, Math.PI * 2);
@@ -292,26 +290,6 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  const updateCursorVisual = (e) => {
-    if (brushMode === 'none' || viewMode === 'original') return;
-    const canvas = canvasRef.current;
-    const cursor = cursorRef.current;
-    if (canvas && cursor) {
-      const scaleX = canvas.width / canvas.offsetWidth;
-      const displaySize = brushSize / scaleX;
-      
-      cursor.style.display = 'block';
-      cursor.style.width = `${displaySize}px`;
-      cursor.style.height = `${displaySize}px`;
-      // Use translate3d for GPU acceleration and smooth 60fps tracking
-      cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
-    }
-  };
-
-  const handleMouseEnter = (e) => {
-    updateCursorVisual(e);
-  };
-
   const handleMouseDown = (e) => {
     if (brushMode === 'none' || viewMode === 'original') return;
     setIsDrawing(true);
@@ -323,22 +301,12 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   };
 
   const handleMouseMove = (e) => {
-    updateCursorVisual(e);
-
     if (!isDrawing || brushMode === 'none' || viewMode === 'original') return;
     const currentPos = getCoordinates(e);
     if (currentPos && lastPosRef.current) {
       drawBrushStroke(lastPosRef.current.x, lastPosRef.current.y, currentPos.x, currentPos.y);
       lastPosRef.current = currentPos;
     }
-  };
-
-  const handleMouseLeave = () => {
-    if (cursorRef.current) {
-      cursorRef.current.style.display = 'none';
-    }
-    setIsDrawing(false);
-    lastPosRef.current = null;
   };
 
   const handleMouseUp = () => {
@@ -351,6 +319,8 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     if (!mainCanvas) return;
 
     const tempCanvas = document.createElement('canvas');
+    // Ensure canvas has enough padding if shadow is too large and goes out of bounds
+    // For simplicity, we keep original size
     tempCanvas.width = mainCanvas.width;
     tempCanvas.height = mainCanvas.height;
     const ctx = tempCanvas.getContext('2d');
@@ -359,7 +329,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
     }
-    
+
     if (shadowEnabled) {
       ctx.shadowColor = hexToRgba(shadowColor, shadowOpacity / 100);
       ctx.shadowBlur = shadowBlur;
@@ -377,51 +347,32 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
 
   return (
     <div className="glass-panel editor-container">
-      {/* High-Performance Floating Brush Cursor */}
-      <div 
-        ref={cursorRef}
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          borderRadius: '50%',
-          border: '1.5px solid white',
-          boxShadow: '0 0 0 1px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(0,0,0,0.6)',
-          pointerEvents: 'none',
-          zIndex: 9999,
-          mixBlendMode: 'difference',
-          display: 'none',
-          willChange: 'transform'
-        }}
-      />
-
       {/* Preview Section */}
-      <div 
-        className={`preview-section ${bgColor === 'transparent' ? 'checkerboard' : ''} ${brushMode !== 'none' ? 'brush-active' : ''}`} 
-        style={{ backgroundColor: bgColor !== 'transparent' ? bgColor : 'transparent', position: 'relative' }}
+      <div
+        className={`preview-section ${bgColor === 'transparent' ? 'checkerboard' : ''} ${brushMode !== 'none' ? 'brush-active' : ''}`}
+        style={{ backgroundColor: bgColor !== 'transparent' ? bgColor : 'transparent' }}
       >
         {viewMode === 'original' ? (
-          <img 
-            src={originalImage} 
-            alt="Original" 
-            className="preview-image" 
+          <img
+            src={originalImage}
+            alt="Original"
+            className="preview-image"
           />
         ) : (
-          <canvas 
-            ref={canvasRef} 
+          <canvas
+            ref={canvasRef}
             className="preview-canvas"
-            onMouseEnter={handleMouseEnter}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseLeave}
-            style={{ 
-              cursor: brushMode !== 'none' ? 'none' : 'default',
+            onMouseLeave={handleMouseUp}
+            style={{
+              cursor: brushMode === 'erase' ? 'crosshair' : brushMode === 'restore' ? 'cell' : 'default',
               maxWidth: '100%',
               maxHeight: '600px',
               objectFit: 'contain',
               display: 'block',
-              filter: shadowEnabled ? `drop-shadow(${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${hexToRgba(shadowColor, shadowOpacity/100)})` : 'none',
+              filter: shadowEnabled ? `drop-shadow(${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${hexToRgba(shadowColor, shadowOpacity / 100)})` : 'none',
               transition: 'filter 0.3s ease'
             }}
           />
@@ -431,7 +382,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
       {/* Controls Section */}
       <div className="controls-section">
         <div className="view-toggle">
-          <button 
+          <button
             className={`toggle-btn ${viewMode === 'original' ? 'active' : ''}`}
             onClick={() => {
               setViewMode('original');
@@ -440,7 +391,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
           >
             Orijinal
           </button>
-          <button 
+          <button
             className={`toggle-btn ${viewMode === 'result' ? 'active' : ''}`}
             onClick={() => setViewMode('result')}
           >
@@ -456,42 +407,39 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
               Manuel Düzenleme (Fırça)
             </label>
             <div className="view-toggle" style={{ marginBottom: '12px' }}>
-              <button 
+              <button
                 className={`toggle-btn ${brushMode === 'none' ? 'active' : ''}`}
-                onClick={() => {
-                  setBrushMode('none');
-                  if (cursorRef.current) cursorRef.current.style.display = 'none';
-                }}
+                onClick={() => setBrushMode('none')}
               >
                 Kapalı
               </button>
-              <button 
+              <button
                 className={`toggle-btn ${brushMode === 'erase' ? 'active' : ''}`}
                 onClick={() => setBrushMode('erase')}
               >
-                <Eraser size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }}/>
+                <Eraser size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
                 Silgi
               </button>
-              <button 
+              <button
                 className={`toggle-btn ${brushMode === 'restore' ? 'active' : ''}`}
                 onClick={() => setBrushMode('restore')}
               >
-                <Paintbrush size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }}/>
+                <Paintbrush size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
                 Geri Getir
               </button>
             </div>
-            
+
             {brushMode !== 'none' && (
               <div className="brush-size-slider">
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   <span>Fırça Boyutu</span>
                   <span>{brushSize}px</span>
                 </div>
-                <input 
-                  type="range" 
-                  min="10" 
-                  max="300" 
-                  value={brushSize} 
+                <input
+                  type="range"
+                  min="10"
+                  max="150"
+                  value={brushSize}
                   onChange={(e) => setBrushSize(parseInt(e.target.value))}
                   style={{ width: '100%', accentColor: 'var(--accent)', marginTop: '8px' }}
                 />
@@ -509,14 +457,14 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
                 Keskinlik (Transparanlık)
               </span>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                {edgeThreshold === 0 ? 'Kapalı' : `%${Math.round((edgeThreshold/255)*100)}`}
+                {edgeThreshold === 0 ? 'Kapalı' : `%${Math.round((edgeThreshold / 255) * 100)}`}
               </span>
             </label>
-            <input 
-              type="range" 
-              min="0" 
-              max="255" 
-              value={edgeThreshold} 
+            <input
+              type="range"
+              min="0"
+              max="255"
+              value={edgeThreshold}
               onChange={(e) => setEdgeThreshold(parseInt(e.target.value))}
               style={{ width: '100%', accentColor: 'var(--accent)' }}
             />
@@ -532,37 +480,37 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
                 Dış Gölge (Drop Shadow)
               </span>
               <div className="toggle-switch">
-                <input 
-                  type="checkbox" 
-                  id="shadow-toggle" 
-                  checked={shadowEnabled} 
-                  onChange={(e) => setShadowEnabled(e.target.checked)} 
+                <input
+                  type="checkbox"
+                  id="shadow-toggle"
+                  checked={shadowEnabled}
+                  onChange={(e) => setShadowEnabled(e.target.checked)}
                   style={{ accentColor: 'var(--accent)', transform: 'scale(1.2)' }}
                 />
               </div>
             </label>
-            
+
             {shadowEnabled && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <input type="color" value={shadowColor} onChange={(e) => setShadowColor(e.target.value)} style={{ width: '32px', height: '32px', border: 'none', borderRadius: '8px', cursor: 'pointer', padding: 0 }} />
                   <span style={{ fontSize: '0.9rem' }}>Gölge Rengi</span>
                 </div>
-                
+
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     <span>Saydamlık</span><span>%{shadowOpacity}</span>
                   </div>
                   <input type="range" min="0" max="100" value={shadowOpacity} onChange={(e) => setShadowOpacity(parseInt(e.target.value))} style={{ width: '100%', accentColor: 'var(--accent)' }} />
                 </div>
-                
+
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     <span>Bulanıklık</span><span>{shadowBlur}px</span>
                   </div>
                   <input type="range" min="0" max="100" value={shadowBlur} onChange={(e) => setShadowBlur(parseInt(e.target.value))} style={{ width: '100%', accentColor: 'var(--accent)' }} />
                 </div>
-                
+
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     <span>Aşağı Kaydırma (Y)</span><span>{shadowOffsetY}px</span>
