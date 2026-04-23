@@ -164,6 +164,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   const [brushSize, setBrushSize] = useState(40);
   const [edgeThreshold, setEdgeThreshold] = useState(0); 
   const [isDrawing, setIsDrawing] = useState(false);
+  const [mousePos, setMousePos] = useState(null); // Visual cursor indicator
 
   // Shadow State
   const [shadowEnabled, setShadowEnabled] = useState(false);
@@ -290,6 +291,20 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     ctx.globalCompositeOperation = 'source-over';
   };
 
+  const handleMouseEnter = (e) => {
+    if (brushMode === 'none' || viewMode === 'original') return;
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      setMousePos({
+        x: e.clientX,
+        y: e.clientY,
+        displaySize: brushSize / scaleX
+      });
+    }
+  };
+
   const handleMouseDown = (e) => {
     if (brushMode === 'none' || viewMode === 'original') return;
     setIsDrawing(true);
@@ -301,12 +316,32 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
   };
 
   const handleMouseMove = (e) => {
+    // Update visual cursor position
+    if (brushMode !== 'none' && viewMode !== 'original') {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        setMousePos({
+          x: e.clientX,
+          y: e.clientY,
+          displaySize: brushSize / scaleX
+        });
+      }
+    }
+
     if (!isDrawing || brushMode === 'none' || viewMode === 'original') return;
     const currentPos = getCoordinates(e);
     if (currentPos && lastPosRef.current) {
       drawBrushStroke(lastPosRef.current.x, lastPosRef.current.y, currentPos.x, currentPos.y);
       lastPosRef.current = currentPos;
     }
+  };
+
+  const handleMouseLeave = () => {
+    setMousePos(null);
+    setIsDrawing(false);
+    lastPosRef.current = null;
   };
 
   const handleMouseUp = () => {
@@ -319,8 +354,6 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     if (!mainCanvas) return;
 
     const tempCanvas = document.createElement('canvas');
-    // Ensure canvas has enough padding if shadow is too large and goes out of bounds
-    // For simplicity, we keep original size
     tempCanvas.width = mainCanvas.width;
     tempCanvas.height = mainCanvas.height;
     const ctx = tempCanvas.getContext('2d');
@@ -347,10 +380,30 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
 
   return (
     <div className="glass-panel editor-container">
+      {/* Floating Brush Cursor */}
+      {brushMode !== 'none' && viewMode === 'result' && mousePos && (
+        <div 
+          style={{
+            position: 'fixed',
+            top: mousePos.y,
+            left: mousePos.x,
+            width: mousePos.displaySize,
+            height: mousePos.displaySize,
+            borderRadius: '50%',
+            border: '1.5px solid white',
+            boxShadow: '0 0 0 1px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(0,0,0,0.6)',
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: 'none',
+            zIndex: 9999,
+            mixBlendMode: 'difference'
+          }}
+        />
+      )}
+
       {/* Preview Section */}
       <div 
         className={`preview-section ${bgColor === 'transparent' ? 'checkerboard' : ''} ${brushMode !== 'none' ? 'brush-active' : ''}`} 
-        style={{ backgroundColor: bgColor !== 'transparent' ? bgColor : 'transparent' }}
+        style={{ backgroundColor: bgColor !== 'transparent' ? bgColor : 'transparent', position: 'relative' }}
       >
         {viewMode === 'original' ? (
           <img 
@@ -362,12 +415,13 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
           <canvas 
             ref={canvasRef} 
             className="preview-canvas"
+            onMouseEnter={handleMouseEnter}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
+            onMouseLeave={handleMouseLeave}
             style={{ 
-              cursor: brushMode === 'erase' ? 'crosshair' : brushMode === 'restore' ? 'cell' : 'default',
+              cursor: brushMode !== 'none' ? 'none' : 'default',
               maxWidth: '100%',
               maxHeight: '600px',
               objectFit: 'contain',
@@ -438,7 +492,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
                 <input 
                   type="range" 
                   min="10" 
-                  max="150" 
+                  max="300" 
                   value={brushSize} 
                   onChange={(e) => setBrushSize(parseInt(e.target.value))}
                   style={{ width: '100%', accentColor: 'var(--accent)', marginTop: '8px' }}
