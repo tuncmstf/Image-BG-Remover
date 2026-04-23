@@ -245,13 +245,14 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    // Use offsetWidth instead of getBoundingClientRect() because CSS drop-shadow 
+    // expands the bounding rect, causing massive coordinate offsets.
+    const scaleX = canvas.width / canvas.offsetWidth;
+    const scaleY = canvas.height / canvas.offsetHeight;
     
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY
+      x: e.nativeEvent.offsetX * scaleX,
+      y: e.nativeEvent.offsetY * scaleY
     };
   };
 
@@ -296,8 +297,7 @@ function Editor({ originalImage, processedImageUrl, onReset }) {
     const canvas = canvasRef.current;
     const cursor = cursorRef.current;
     if (canvas && cursor) {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
+      const scaleX = canvas.width / canvas.offsetWidth;
       const displaySize = brushSize / scaleX;
       
       cursor.style.display = 'block';
